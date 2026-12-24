@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Text.Json.Serialization;
 
 namespace TaskTrackingSystem.Models
 {
@@ -16,8 +17,13 @@ namespace TaskTrackingSystem.Models
         [Required]
         [MaxLength(150)]
         public string Email { get; set; } = string.Empty;
+
+        // Bu alanlar hiçbir API yanıtında yer almamalı.
+        [JsonIgnore]
         public string? PasswordHash { get; set; } = string.Empty;
+        [JsonIgnore]
         public string? PasswordResetToken { get; set; }
+        [JsonIgnore]
         public DateTime? ResetTokenExpiry { get; set; }
         public string Role { get; set; } = "Personel";
         public int FailedAttempts { get; set; } = 0;

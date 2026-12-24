@@ -1,56 +1,93 @@
-Roller ve Yetkiler
+# Görev Takip Sistemi
 
-Admin:
+[![CI](https://github.com/sedattcakir/TaskTrackingSystem/actions/workflows/ci.yml/badge.svg)](https://github.com/sedattcakir/TaskTrackingSystem/actions/workflows/ci.yml)
 
-* Tüm görevleri görüntüleyebilir
+Ekiplerin proje ve görevlerini yönettiği, rol tabanlı bir web uygulaması. ASP.NET Core (.NET 10), Entity Framework Core ve SQL Server ile geliştirildi.
 
-* Görev ekleyebilir, düzenleyebilir ve silebilir
+> **In English:** A role-based task management web app built with ASP.NET Core, EF Core and SQL Server. Admins manage projects, users and tasks; staff update the status of the tasks assigned to them.
 
-* Görev içeriğinde tüm alanları düzenleyebilir
+Mobil sürüm: [TaskTrackingMobile](https://github.com/sedattcakir/TaskTrackingMobile) (React Native + Firebase)
 
-* Projelere ekleme ve silme işlemi yapabilir
+## Özellikler
 
-* Tüm projeleri görüntüleyebilir
+| | Admin | Personel |
+|---|:---:|:---:|
+| Tüm görevleri görme | ✅ | Yalnızca kendine atananlar |
+| Görev ekleme, düzenleme, silme | ✅ | – |
+| Görev durumunu güncelleme | ✅ | Kendine atananlar, yalnızca ileri yönde |
+| Projeleri görme | ✅ | ✅ |
+| Proje ekleme, silme | ✅ | – |
+| Kullanıcı yönetimi | ✅ | – |
+| İşlem kayıtları | ✅ | – |
 
-* Kullanıcı ekleyebilir ve silebilir
+## Güvenlik
 
-* Tüm kullanıcıları görüntüleyebilir
+- Şifreler **BCrypt** ile hash'lenir, hash hiçbir API yanıtında yer almaz.
+- 5 hatalı girişten sonra hesap **120 dakika kilitlenir**; giriş ayrıca rate limit ve reCAPTCHA ile korunur.
+- Oturum `HttpOnly`, `Secure` ve `SameSite=Strict` cookie ile tutulur. Rolü değişen veya silinen kullanıcının oturumu geçersiz olur.
+- API'deki veri değiştiren isteklerde **CSRF** token'ı doğrulanır.
+- Giriş denemeleri ve şifre değişiklikleri IP adresiyle kaydedilir.
+- Gizli bilgiler repoda tutulmaz.
 
-Personel:
+## Teknolojiler
 
-* Sadece kendisine atanan görevleri görüntüleyebilir
+- **Backend:** C#, ASP.NET Core MVC + JSON API, Entity Framework Core
+- **Veritabanı:** SQL Server
+- **Arayüz:** Razor, JavaScript, Bootstrap
+- **Test ve CI:** xUnit, GitHub Actions
 
-* Görevlerde yalnızca durum alanını güncelleyebilir
+## Kurulum
 
-* Görev içeriğinde başka değişiklik yapamaz
+Gerekenler: [.NET 10 SDK](https://dotnet.microsoft.com/download) ve SQL Server (Express yeterli).
 
-* Tüm projeleri görüntüleyebilir ancak işlem yapamaz
+```bash
+git clone https://github.com/sedattcakir/TaskTrackingSystem.git
+cd TaskTrackingSystem
+dotnet tool restore
 
+# İlk admin hesabı (repoya yazılmaz)
+dotnet user-secrets set "AdminSettings:Email" "admin@ornek.com" --project TaskTrackingSystem
+dotnet user-secrets set "AdminSettings:Password" "<güçlü bir şifre>" --project TaskTrackingSystem
 
-Güvenlik ve Kimlik Doğrulama:
+# Veritabanını oluştur ve çalıştır
+dotnet ef database update --project TaskTrackingSystem
+dotnet run --project TaskTrackingSystem --launch-profile https
+```
 
-* Kullanıcı oluşturma sırasında girilen şifre API’ye düz metin olarak gelir. Controller, işlemi yapan kullanıcının Admin rolünde olup olmadığını kontrol eder.
+Uygulama `https://localhost:7250` adresinde açılır. İlk girişte admin şifresini değiştirmen istenir.
 
-* Kontrol sağlandıktan sonra şifre BCrypt kütüphanesi ile hash’lenir. BCrypt her şifre için rastgele bir salt üretir ve hash içine gömer. Böylece aynı şifreyi kullanan kullanıcıların veritabanındaki hash değerleri farklı olur.
+SQL Server'ın farklı bir adresteyse bağlantı cümlesini de user-secrets ile ver:
 
-Login Akışı:
+```bash
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<bağlantı cümlesi>" --project TaskTrackingSystem
+```
 
-* Kullanıcı giriş yaparken email ve şifre bilgileri alınır. Girilen şifre veritabanındaki hash ile karşılaştırılır. Doğrulama başarılı olursa kullanıcı bilgilerini içeren bir Claim listesi oluşturulur:
+### reCAPTCHA
 
-        *Kullanıcı ID
+Geliştirme ortamında Google'ın [herkese açık test anahtarları](https://developers.google.com/recaptcha/docs/faq) kullanılır, bunlar her isteği kabul eder. Canlı ortamda kendi anahtarlarını `Recaptcha__SiteKey` ve `Recaptcha__SecretKey` ortam değişkenleriyle ver.
 
-        *Kullanıcı Adı
+## Testler
 
-        *Email
+```bash
+dotnet test
+```
 
-        *Rol (Admin / Personel)
+Testler görev kurallarını, rol yetkilerini, şifre kurallarını ve yanıtlarda hash bulunmadığını doğrular. CI her pull request'te ayrıca migration'ları gerçek bir SQL Server üzerinde çalıştırır.
 
-*Bu bilgiler şifreli bir cookie içinde saklanır ve her istekte sunucuya otomatik gönderilir.
+## API
 
-*Sunucu cookie’yi çözerek Claim bilgilerini okur ve yetkilendirme kontrollerini uygular:
+| Metot | Adres | Yetki |
+|---|---|---|
+| GET | `/api/tasks`, `/api/tasks/{id}` | Giriş yapmış kullanıcı |
+| POST | `/api/tasks` | Admin |
+| PUT | `/api/tasks/{id}` | Admin; personel yalnızca durum |
+| PUT | `/api/tasks/{id}/assignments` | Admin |
+| DELETE | `/api/tasks/{id}` | Admin |
+| GET | `/api/projects` | Giriş yapmış kullanıcı |
+| POST, DELETE | `/api/projects`, `/api/projects/{id}` | Admin |
+| GET, POST, DELETE | `/api/users`, `/api/users/{id}` | Admin |
+| GET | `/api/auditlogs` | Admin |
 
-*[Authorize] → Kullanıcı giriş yapmış mı kontrol eder
+## Bilinen eksikler
 
-*[Authorize(Roles)] → Kullanıcının rolüne göre erişim sağlar
-
-*Çıkış yapıldığında cookie silinir ve oturum sonlandırılır.
+- Şifre sıfırlama bağlantısı henüz e-postayla gönderilmiyor, sunucu konsoluna yazılıyor.

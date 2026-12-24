@@ -115,8 +115,15 @@ using (var scope = app.Services.CreateScope())
     var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     if (!context.Users.Any(u => u.Role == "Admin"))
     {
-        var defaultAdminEmail = builder.Configuration["AdminSettings:Email"] ?? "admin@gmail.com";
-        var defaultAdminPassword = builder.Configuration["AdminSettings:Password"] ?? "Admin_2026!Secure#";
+        var defaultAdminEmail = builder.Configuration["AdminSettings:Email"];
+        var defaultAdminPassword = builder.Configuration["AdminSettings:Password"];
+
+        // Varsayılan şifre kodda tutulmaz; ilk kurulumda user-secrets veya ortam değişkeninden okunur.
+        if (string.IsNullOrWhiteSpace(defaultAdminEmail) || string.IsNullOrWhiteSpace(defaultAdminPassword))
+        {
+            throw new InvalidOperationException(
+                "İlk admin oluşturulamadı: AdminSettings:Email ve AdminSettings:Password tanımlanmalı. Kurulum için README'ye bakın.");
+        }
 
         context.Users.Add(new TaskTrackingSystem.Models.User
         {
@@ -126,7 +133,7 @@ using (var scope = app.Services.CreateScope())
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(defaultAdminPassword),
             Role = "Admin",
             CreatedTime = DateTime.Now,
-            MustChangePassword = false
+            MustChangePassword = true
         });
         context.SaveChanges();
     }
