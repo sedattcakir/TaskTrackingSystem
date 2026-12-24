@@ -1297,7 +1297,7 @@
                         + '<div style="font-weight:600;color:#1a1a1a;">' + escapeHtml(log.action) + '</div>'
                         + '<div style="font-size:13px;color:#666;">Kullanıcı: ' + escapeHtml(log.userEmail) + ' &bull; IP: ' + escapeHtml(log.ipAddress || '-') + '</div>'
                         + '</div>'
-                        + '<div style="font-size:12px;color:#999;white-space:nowrap;">' + formatDate(log.timestamp) + '</div>'
+                        + '<div style="font-size:12px;color:#999;white-space:nowrap;">' + (log.createdTime ? formatDate(log.createdTime + 'Z') : '-') + '</div>'
                         + '</div></div>';
                 }
                 li.innerHTML = html;

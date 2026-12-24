@@ -1,136 +1,169 @@
-# Görev Takip Sistemi
+# Task Tracking System
 
 [![CI](https://github.com/sedattcakir/TaskTrackingSystem/actions/workflows/ci.yml/badge.svg)](https://github.com/sedattcakir/TaskTrackingSystem/actions/workflows/ci.yml)
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)
-![SQL Server](https://img.shields.io/badge/SQL%20Server-Express%20ve%20%C3%BCzeri-CC2927)
+![SQL Server](https://img.shields.io/badge/SQL%20Server-Express%20or%20later-CC2927)
 
-Ekiplerin projelerini ve görevlerini tek yerden yönettiği, rol tabanlı web uygulaması. Yönetici projeleri, kullanıcıları ve görevleri düzenler; personel yalnızca kendisine atanan görevleri görür ve durumlarını günceller.
+A role-based web app where teams manage their projects and tasks in one place. Admins organise projects, users and tasks; staff see only the tasks assigned to them and update their status.
 
-> **In English:** A role-based task management web app built with ASP.NET Core, Entity Framework Core and SQL Server. Admins manage projects, users and tasks; staff see only the tasks assigned to them and update their status. Includes account lockout, audit logging, email password reset, automated tests and CI against a real SQL Server.
+Built with ASP.NET Core, Entity Framework Core and SQL Server. The user interface is in Turkish.
 
-![Yönetici görev listesi](docs/images/gorevler.png)
+![A tour of the tasks, projects, users and activity log screens](docs/images/overview.gif)
 
-**İçindekiler:** [Özellikler](#özellikler) · [Ekran görüntüleri](#ekran-görüntüleri) · [Teknolojiler](#teknolojiler) · [Kurulum](#kurulum) · [Ayarlar](#ayarlar) · [Mimari](#mimari) · [Güvenlik](#güvenlik) · [API](#api) · [Testler](#testler)
+**Contents:** [Features](#features) · [Screens](#screens) · [Tech stack](#tech-stack) · [Getting started](#getting-started) · [Configuration](#configuration) · [Architecture](#architecture) · [Security](#security) · [API](#api) · [Tests](#tests)
 
-## Özellikler
+## Features
 
-- Projeye bağlı görevler: öncelik, başlangıç ve bitiş tarihi, birden fazla kişiye atama
-- **Bekliyor → Yapılıyor → Tamamlandı** durum akışı ve geciken görevlerin vurgulanması
-- Profil resimli kullanıcı yönetimi
-- E-postayla şifre sıfırlama
-- Giriş denemelerinin ve şifre değişikliklerinin işlem kaydı
+- Tasks grouped by project, with priority, start and due dates, and multiple assignees
+- **Pending → In progress → Completed** workflow, with overdue tasks highlighted
+- User management with profile pictures
+- Password reset by email
+- Activity log of sign-in attempts and password changes
 
-| Yetki | Admin | Personel |
+| Permission | Admin | Staff |
 |---|:---:|:---:|
-| Görevleri görme | Tümü | Kendine atananlar |
-| Görev ekleme, düzenleme, silme | ✅ | – |
-| Görev durumunu güncelleme | ✅ | Kendine atananlar, yalnızca ileri yönde |
-| Projeleri görme | ✅ | ✅ |
-| Proje ekleme, silme | ✅ | – |
-| Kullanıcı yönetimi | ✅ | – |
-| İşlem kayıtları | ✅ | – |
+| View tasks | All | Assigned to them |
+| Create, edit and delete tasks | ✅ | – |
+| Update task status | ✅ | Assigned to them, forward only |
+| View projects | ✅ | ✅ |
+| Create and delete projects | ✅ | – |
+| Manage users | ✅ | – |
+| View the activity log | ✅ | – |
 
-## Ekran görüntüleri
+## Screens
 
-| Yeni görev | Personel görünümü |
+**An admin creates a task and assigns it to two people**
+
+![An admin fills in the new task form and the task appears in the list](docs/images/create-task.gif)
+
+**A staff member moves the task to "In progress"**
+
+![A staff member opens a task and changes its status](docs/images/update-status.gif)
+
+## Tech stack
+
+| Layer | Technologies |
 |---|---|
-| ![Yeni görev formu](docs/images/yeni-gorev.png) | ![Personelin gördüğü görev listesi](docs/images/personel.png) |
+| Backend | C#, .NET 10, ASP.NET Core MVC with a JSON API |
+| Data | Entity Framework Core 10, SQL Server |
+| Frontend | Razor, JavaScript, Bootstrap 5 |
+| Security | Cookie authentication, BCrypt, reCAPTCHA, ASP.NET Core rate limiting |
+| Email | MailKit |
+| Testing and CI | xUnit, GitHub Actions |
 
-<details>
-<summary>Kullanıcı yönetimi</summary>
+## Getting started
 
-![Kullanıcı yönetimi](docs/images/kullanicilar.png)
+### Prerequisites
 
-</details>
+- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [SQL Server Express](https://www.microsoft.com/sql-server/sql-server-downloads) or any other SQL Server edition
+- [Git](https://git-scm.com/downloads)
 
-## Teknolojiler
+### Installation
 
-| Katman | Kullanılanlar |
-|---|---|
-| Backend | C#, .NET 10, ASP.NET Core MVC ve JSON API |
-| Veri | Entity Framework Core 10, SQL Server |
-| Arayüz | Razor, JavaScript, Bootstrap 5 |
-| Güvenlik | Cookie authentication, BCrypt, reCAPTCHA, ASP.NET Core rate limiting |
-| E-posta | MailKit |
-| Test ve CI | xUnit, GitHub Actions |
-
-## Kurulum
-
-**Gerekenler:** [.NET 10 SDK](https://dotnet.microsoft.com/download) ve SQL Server (Express yeterli).
-
-1. Projeyi indir:
+1. **Clone the repository and restore the packages and tools**
 
    ```bash
    git clone https://github.com/sedattcakir/TaskTrackingSystem.git
    cd TaskTrackingSystem
+   dotnet restore
    dotnet tool restore
    ```
 
-2. İlk admin hesabını tanımla. Bu bilgiler projeye değil, bilgisayarındaki user-secrets deposuna yazılır:
+2. **Set the first admin account**
+
+   Choose your own email and a strong password. They are saved in the user secrets store on your computer, not in the project.
 
    ```bash
-   dotnet user-secrets set "AdminSettings:Email" "admin@ornek.com" --project TaskTrackingSystem
-   dotnet user-secrets set "AdminSettings:Password" "<güçlü bir şifre>" --project TaskTrackingSystem
+   dotnet user-secrets set "AdminSettings:Email" "admin@example.com" --project TaskTrackingSystem
+   dotnet user-secrets set "AdminSettings:Password" "<a strong password>" --project TaskTrackingSystem
    ```
 
-3. Veritabanını oluştur ve uygulamayı başlat:
+3. **Set the connection string (only if needed)**
+
+   The app connects to `.\SQLEXPRESS` with Windows authentication by default. Skip this step if that matches your setup.
+
+   ```bash
+   dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<your connection string>" --project TaskTrackingSystem
+   ```
+
+4. **Create the database**
 
    ```bash
    dotnet ef database update --project TaskTrackingSystem
+   ```
+
+5. **Trust the local HTTPS certificate (first time only)**
+
+   ```bash
+   dotnet dev-certs https --trust
+   ```
+
+6. **Run the app**
+
+   ```bash
    dotnet run --project TaskTrackingSystem --launch-profile https
    ```
 
-Uygulama `https://localhost:7250` adresinde açılır. İlk girişte şifreni değiştirmen istenir.
+Open `https://localhost:7250` and sign in with the admin account from step 2. You are asked to change the password on first sign-in.
 
-## Ayarlar
+### Troubleshooting
 
-Geliştirirken `dotnet user-secrets`, canlı ortamda ortam değişkeni kullan. Ortam değişkenlerinde `:` yerine `__` yazılır, örneğin `Smtp__Host`.
+| Problem | Solution |
+|---|---|
+| `İlk admin oluşturulamadı` on startup | The first admin account is missing. Repeat step 2. |
+| Cannot connect to SQL Server | Check that the SQL Server service is running and that the server name in step 3 is correct. |
+| The browser warns about the certificate | Repeat step 5 and restart the browser. |
 
-| Ayar | Açıklama | Varsayılan |
+## Configuration
+
+Use `dotnet user-secrets` during development and environment variables in production. In environment variables, replace `:` with `__`, for example `Smtp__Host`.
+
+| Setting | Description | Default |
 |---|---|---|
-| `ConnectionStrings:DefaultConnection` | SQL Server bağlantı cümlesi | `.\SQLEXPRESS`, `TaskTrackingSystem` |
-| `AdminSettings:Email`, `AdminSettings:Password` | İlk admin hesabı; sistemde admin yoksa zorunlu | – |
-| `App:BaseUrl` | E-postadaki bağlantılarda kullanılan site adresi | Geliştirmede `https://localhost:7250` |
-| `Smtp:Host`, `Smtp:Port` | E-posta sunucusu | –, `587` |
-| `Smtp:UserName`, `Smtp:Password` | E-posta hesabı | – |
-| `Smtp:FromAddress`, `Smtp:FromName` | Gönderen adresi ve adı | –, `Görev Takip Sistemi` |
-| `Recaptcha:SiteKey`, `Recaptcha:SecretKey` | reCAPTCHA v2 anahtarları | Geliştirmede Google'ın test anahtarları |
+| `ConnectionStrings:DefaultConnection` | SQL Server connection string | `TaskTrackingSystem` on `.\SQLEXPRESS` |
+| `AdminSettings:Email`, `AdminSettings:Password` | First admin account; required while no admin exists | – |
+| `App:BaseUrl` | Site address used in email links | `https://localhost:7250` in development |
+| `Smtp:Host`, `Smtp:Port` | Mail server | –, `587` |
+| `Smtp:UserName`, `Smtp:Password` | Mail account | – |
+| `Smtp:FromAddress`, `Smtp:FromName` | Sender address and name | –, `Görev Takip Sistemi` |
+| `Recaptcha:SiteKey`, `Recaptcha:SecretKey` | reCAPTCHA v2 keys | Google's test keys in development |
 
-### E-posta (şifre sıfırlama)
+### Email (optional)
 
-SMTP tanımlı değilse uygulama yine çalışır; geliştirme ortamında sıfırlama bağlantısı konsola yazılır. Gmail ile gerçek e-posta göndermek için:
+The app works without a mail server: in development, the password reset link is written to the console. To send real emails with Gmail:
 
 ```bash
 dotnet user-secrets set "Smtp:Host" "smtp.gmail.com" --project TaskTrackingSystem
-dotnet user-secrets set "Smtp:UserName" "<e-posta adresin>" --project TaskTrackingSystem
-dotnet user-secrets set "Smtp:Password" "<uygulama şifresi>" --project TaskTrackingSystem
-dotnet user-secrets set "Smtp:FromAddress" "<e-posta adresin>" --project TaskTrackingSystem
+dotnet user-secrets set "Smtp:UserName" "<your email>" --project TaskTrackingSystem
+dotnet user-secrets set "Smtp:Password" "<app password>" --project TaskTrackingSystem
+dotnet user-secrets set "Smtp:FromAddress" "<your email>" --project TaskTrackingSystem
 ```
 
-Gmail'de normal şifre değil, [uygulama şifresi](https://support.google.com/accounts/answer/185833) gerekir.
+Gmail requires an [app password](https://support.google.com/accounts/answer/185833) instead of your normal password.
 
 ### reCAPTCHA
 
-Geliştirme ortamındaki [test anahtarları](https://developers.google.com/recaptcha/docs/faq) her isteği kabul eder. Canlı ortamda kendi anahtarlarını tanımla.
+The [test keys](https://developers.google.com/recaptcha/docs/faq) used in development accept every request. Set your own keys in production.
 
-## Mimari
+## Architecture
 
 ```
 TaskTrackingSystem/
-  Controllers/   Sayfalar, JSON API ve oturum işlemleri
-  Data/          EF Core veritabanı bağlamı
-  Migrations/    Veritabanı şeması ve sabit kayıtlar
-  Models/        Tablolar ve istek modelleri
-  Services/      E-posta kuyruğu ve gönderimi
-  Views/         Razor sayfaları
-TaskTrackingSystem.Tests/   Birim testleri
+  Controllers/   Pages, JSON API and account actions
+  Data/          EF Core database context
+  Migrations/    Database schema and seed data
+  Models/        Entities and request models
+  Services/      Email queue and delivery
+  Views/         Razor pages
+TaskTrackingSystem.Tests/   Unit tests
 ```
 
 ```mermaid
 erDiagram
-    Projects ||--o{ Tasks : "içerir"
-    Tasks ||--o{ TaskAssignments : "atanır"
-    Users ||--o{ TaskAssignments : "üstlenir"
+    Projects ||--o{ Tasks : "contains"
+    Tasks ||--o{ TaskAssignments : "has"
+    Users ||--o{ TaskAssignments : "receives"
     Projects {
         guid Id PK
         string Title
@@ -158,46 +191,46 @@ erDiagram
     }
 ```
 
-E-postalar istek sırasında değil, arka plandaki bir kuyruktan gönderilir. Böylece posta sunucusu yavaşlasa da sayfa beklemez ve yanıt süresi bir adresin kayıtlı olup olmadığını belli etmez.
+Emails are sent from a background queue instead of during the request. Pages stay fast when the mail server is slow, and response times do not reveal whether an address is registered.
 
-## Güvenlik
+## Security
 
-- **Şifreler:** BCrypt ile hash'lenir, hash hiçbir API yanıtında yer almaz.
-- **Giriş:** 5 hatalı denemeden sonra hesap 120 dakika kilitlenir. Giriş ayrıca rate limit ve reCAPTCHA ile korunur.
-- **Oturum:** `HttpOnly`, `Secure` ve `SameSite=Strict` cookie kullanılır. Rolü değişen veya silinen kullanıcının oturumu geçersiz olur.
-- **Şifre sıfırlama:** Bağlantı 1 saat geçerli ve tek kullanımlıktır, veritabanında yalnızca özeti saklanır.
-- **CSRF:** API'de veri değiştiren isteklerde token doğrulanır.
-- **Gizli bilgiler:** Şifreler ve canlı ortam anahtarları kodda tutulmaz.
+- **Passwords:** hashed with BCrypt; the hash is never included in an API response.
+- **Sign-in:** an account is locked for 120 minutes after 5 failed attempts. Sign-in is also protected by rate limiting and reCAPTCHA.
+- **Sessions:** cookies are `HttpOnly`, `Secure` and `SameSite=Strict`. A session ends when the user's role changes or the user is deleted.
+- **Password reset:** links expire after 1 hour and work once. Only a hash of the token is stored.
+- **CSRF:** the API validates a token on every request that changes data.
+- **Secrets:** passwords and production keys are kept out of the code.
 
 ## API
 
-Tüm adresler oturum gerektirir.
+All endpoints require a signed-in user.
 
-| Metot | Adres | Yetki |
+| Method | Endpoint | Access |
 |---|---|---|
-| GET | `/api/me` | Tüm kullanıcılar |
-| GET | `/api/tasks`, `/api/tasks/{id}` | Tüm kullanıcılar; personel yalnızca kendi görevleri |
+| GET | `/api/me` | Everyone |
+| GET | `/api/tasks`, `/api/tasks/{id}` | Everyone; staff see only their own tasks |
 | POST | `/api/tasks` | Admin |
-| PUT | `/api/tasks/{id}` | Admin; personel yalnızca durum |
+| PUT | `/api/tasks/{id}` | Admin; staff can change only the status |
 | PUT | `/api/tasks/{id}/assignments` | Admin |
 | DELETE | `/api/tasks/{id}` | Admin |
-| GET | `/api/projects`, `/api/statuses`, `/api/priorities` | Tüm kullanıcılar |
+| GET | `/api/projects`, `/api/statuses`, `/api/priorities` | Everyone |
 | POST, DELETE | `/api/projects`, `/api/projects/{id}` | Admin |
 | GET, POST, DELETE | `/api/users`, `/api/users/{id}` | Admin |
 | GET | `/api/auditlogs` | Admin |
 
-## Testler
+## Tests
 
 ```bash
 dotnet test
 ```
 
-Testler görev kurallarını, rol yetkilerini, şifre kurallarını ve şifre sıfırlamayı doğrular. Her pull request'te GitHub Actions ayrıca migration'ları gerçek bir SQL Server üzerinde çalıştırır ve uygulamanın açıldığını kontrol eder.
+The tests cover task rules, role permissions, password rules and password reset. On every pull request, GitHub Actions also applies the migrations to a real SQL Server and checks that the app starts.
 
-## İlgili proje
+## Related project
 
-[TaskTrackingMobile](https://github.com/sedattcakir/TaskTrackingMobile): aynı sistemin React Native ve Firebase ile geliştirilen mobil sürümü.
+[TaskTrackingMobile](https://github.com/sedattcakir/TaskTrackingMobile): the mobile version of this system, built with React Native and Firebase.
 
-## Geliştirici
+## Author
 
-**Sedat Enes Çakır** · [Portfolyo](https://sedattcakir.github.io) · [LinkedIn](https://www.linkedin.com/in/sedatenescakir) · [GitHub](https://github.com/sedattcakir)
+**Sedat Enes Çakır** · [Portfolio](https://sedattcakir.github.io) · [LinkedIn](https://www.linkedin.com/in/sedatenescakir) · [GitHub](https://github.com/sedattcakir)
