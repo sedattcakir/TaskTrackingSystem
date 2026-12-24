@@ -170,7 +170,7 @@ namespace TaskTrackingSystem.Controllers
         }
 
 
-        [Authorize(Roles = "Admin")]
+        // Admin tüm alanları, personel yalnızca kendisine atanan görevin durumunu güncelleyebilir.
         [HttpPut("api/tasks/{id}")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> EditApi(Guid id, [FromBody] UpdateTaskDto dto)
@@ -180,6 +180,8 @@ namespace TaskTrackingSystem.Controllers
                 .FirstOrDefaultAsync(t => t.Id == id);
             if (task == null)
                 return NotFound(new { message = "Görev bulunamadı." });
+            if (!Enum.IsDefined((StatusEnum.TaskStatusEnum)dto.StatusCode))
+                return BadRequest(new { message = "Geçersiz görev durumu." });
             if (!IsAdmin())
             {
                 var userId = GetCurrentUserId();
@@ -327,7 +329,15 @@ namespace TaskTrackingSystem.Controllers
 
             _context.Users.Add(user);
             await _context.SaveChangesAsync();
-            return Ok(user);
+            return Ok(new
+            {
+                user.Id,
+                user.Name,
+                user.Email,
+                user.ProfileImage,
+                user.Role,
+                user.CreatedTime
+            });
 
         }
 
@@ -377,7 +387,7 @@ namespace TaskTrackingSystem.Controllers
             {
                 Id = Guid.NewGuid(),
                 Title = dto.Title,
-                Description = dto.Description,
+                Description = dto.Description ?? string.Empty,
                 CreatedTime = DateTime.Now
             };
 
