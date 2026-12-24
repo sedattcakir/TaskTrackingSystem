@@ -24,22 +24,22 @@ jobs:
           - 1433:1433
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
 
       - name: Derle
-        run: dotnet build TaskTrackingSystem.slnx -c Release
+        run: dotnet build TaskTrackingSystem.slnx
 
       - name: Birim testleri
-        run: dotnet test TaskTrackingSystem.slnx -c Release --no-build
+        run: dotnet test TaskTrackingSystem.slnx --no-build
 
       - name: Migration model ile uyumlu mu
         run: |
           dotnet tool restore
-          dotnet ef migrations has-pending-model-changes --project TaskTrackingSystem
+          dotnet ef migrations has-pending-model-changes --project TaskTrackingSystem --verbose
 
       - name: Veritabanını kur ve uygulamayı aç
         env:
@@ -51,7 +51,7 @@ jobs:
           export AdminSettings__Password="$DB_PASSWORD"
           for i in $(seq 1 30); do (echo > /dev/tcp/localhost/1433) 2>/dev/null && break; sleep 2; done
           for i in 1 2 3 4 5; do dotnet ef database update --project TaskTrackingSystem && break; sleep 5; done
-          dotnet run --project TaskTrackingSystem -c Release --no-build --no-launch-profile > app.log 2>&1 &
+          dotnet run --project TaskTrackingSystem --no-build --no-launch-profile > app.log 2>&1 &
           for i in $(seq 1 30); do
             curl -fsS http://localhost:5154/Account/Login | grep -q 'g-recaptcha' && { echo "Giriş sayfası açıldı"; exit 0; }
             sleep 2
