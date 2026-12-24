@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using TaskTrackingSystem.Data;
+using TaskTrackingSystem.Services;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
 
@@ -19,6 +20,22 @@ builder.Services.AddAntiforgery(options =>
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+var smtp = builder.Configuration.GetSection("Smtp").Get<SmtpSettings>() ?? new SmtpSettings();
+if (string.IsNullOrWhiteSpace(smtp.Host))
+{
+    builder.Services.AddSingleton<IEmailSender, LogEmailSender>();
+}
+else
+{
+    if (string.IsNullOrWhiteSpace(smtp.FromAddress) || string.IsNullOrWhiteSpace(builder.Configuration["App:BaseUrl"]))
+        throw new InvalidOperationException("E-posta için Smtp:FromAddress ve App:BaseUrl tanımlanmalı. Kurulum için README'ye bakın.");
+
+    builder.Services.AddSingleton(smtp);
+    builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
+}
+builder.Services.AddSingleton<EmailQueue>();
+builder.Services.AddHostedService<EmailWorker>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
@@ -101,10 +118,14 @@ builder.Services.AddRateLimiter(options =>
         opt.QueueLimit = 0;
     });
 
+    options.AddPolicy("ForgotPasswordLimit", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "bilinmiyor",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(15) }));
+
     options.OnRejected = async (context, token) =>
     {
         context.HttpContext.Response.StatusCode = 429;
-        await context.HttpContext.Response.WriteAsync("Çok fazla deneme. 120 dakika sonra tekrar deneyin.");
+        await context.HttpContext.Response.WriteAsync("Çok fazla deneme. Lütfen daha sonra tekrar deneyin.");
     };
 });
 

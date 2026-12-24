@@ -27,6 +27,7 @@ Mobil sürüm: [TaskTrackingMobile](https://github.com/sedattcakir/TaskTrackingM
 - Oturum `HttpOnly`, `Secure` ve `SameSite=Strict` cookie ile tutulur. Rolü değişen veya silinen kullanıcının oturumu geçersiz olur.
 - API'deki veri değiştiren isteklerde **CSRF** token'ı doğrulanır.
 - Giriş denemeleri ve şifre değişiklikleri IP adresiyle kaydedilir.
+- Şifre sıfırlama bağlantısı 1 saat geçerli ve tek kullanımlıktır; veritabanında yalnızca özeti saklanır.
 - Gizli bilgiler repoda tutulmaz.
 
 ## Teknolojiler
@@ -62,6 +63,19 @@ SQL Server'ın farklı bir adresteyse bağlantı cümlesini de user-secrets ile 
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<bağlantı cümlesi>" --project TaskTrackingSystem
 ```
 
+### E-posta (şifre sıfırlama)
+
+SMTP tanımlı değilse uygulama yine çalışır; geliştirme ortamında sıfırlama bağlantısı konsola yazılır. Gerçek e-posta göndermek için:
+
+```bash
+dotnet user-secrets set "Smtp:Host" "smtp.gmail.com" --project TaskTrackingSystem
+dotnet user-secrets set "Smtp:UserName" "<e-posta adresin>" --project TaskTrackingSystem
+dotnet user-secrets set "Smtp:Password" "<uygulama şifresi>" --project TaskTrackingSystem
+dotnet user-secrets set "Smtp:FromAddress" "<e-posta adresin>" --project TaskTrackingSystem
+```
+
+Gmail'de normal şifre değil, [uygulama şifresi](https://support.google.com/accounts/answer/185833) gerekir. Canlı ortamda aynı ayarları `Smtp__Host` gibi ortam değişkenleriyle, sitenin adresini de `App__BaseUrl` ile ver.
+
 ### reCAPTCHA
 
 Geliştirme ortamında Google'ın [herkese açık test anahtarları](https://developers.google.com/recaptcha/docs/faq) kullanılır, bunlar her isteği kabul eder. Canlı ortamda kendi anahtarlarını `Recaptcha__SiteKey` ve `Recaptcha__SecretKey` ortam değişkenleriyle ver.
@@ -72,7 +86,7 @@ Geliştirme ortamında Google'ın [herkese açık test anahtarları](https://dev
 dotnet test
 ```
 
-Testler görev kurallarını, rol yetkilerini, şifre kurallarını ve yanıtlarda hash bulunmadığını doğrular. CI her pull request'te ayrıca migration'ları gerçek bir SQL Server üzerinde çalıştırır.
+Testler görev kurallarını, rol yetkilerini, şifre kurallarını, şifre sıfırlamayı ve yanıtlarda hash bulunmadığını doğrular. CI her pull request'te ayrıca migration'ları gerçek bir SQL Server üzerinde çalıştırır.
 
 ## API
 
@@ -87,7 +101,3 @@ Testler görev kurallarını, rol yetkilerini, şifre kurallarını ve yanıtlar
 | POST, DELETE | `/api/projects`, `/api/projects/{id}` | Admin |
 | GET, POST, DELETE | `/api/users`, `/api/users/{id}` | Admin |
 | GET | `/api/auditlogs` | Admin |
-
-## Bilinen eksikler
-
-- Şifre sıfırlama bağlantısı henüz e-postayla gönderilmiyor, sunucu konsoluna yazılıyor.
