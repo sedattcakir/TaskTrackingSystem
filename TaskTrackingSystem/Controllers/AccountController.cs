@@ -2,8 +2,11 @@
 using Microsoft.AspNetCore.Mvc;
 using TaskTrackingSystem.Data;
 using TaskTrackingSystem.Models;
+using TaskTrackingSystem.Services;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.RateLimiting;
@@ -14,11 +17,18 @@ namespace TaskTrackingSystem.Controllers
     {
         private readonly AppDbContext _context;
         private readonly IConfiguration _configuration;
+        private readonly EmailQueue _emailQueue;
+        private readonly ILogger<AccountController> _logger;
 
-        public AccountController(AppDbContext context, IConfiguration configuration)
+        private static readonly TimeSpan ResetTokenLifetime = TimeSpan.FromHours(1);
+        private static readonly TimeSpan ResetEmailInterval = TimeSpan.FromMinutes(2);
+
+        public AccountController(AppDbContext context, IConfiguration configuration, EmailQueue emailQueue, ILogger<AccountController> logger)
         {
             _context = context;
             _configuration = configuration;
+            _emailQueue = emailQueue;
+            _logger = logger;
         }
 
         [AllowAnonymous]
@@ -271,19 +281,38 @@ namespace TaskTrackingSystem.Controllers
 
         [HttpPost]
         [AllowAnonymous]
+        [EnableRateLimiting("ForgotPasswordLimit")]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ForgotPassword(string email)
+        public async Task<IActionResult> ForgotPassword(string? email)
         {
             ViewBag.Message = "Eğer bu email kayıtlıysa, şifre sıfırlama bağlantısı gönderildi.";
 
             var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == email);
-            if (user != null)
+            // Aynı adrese art arda e-posta gönderilmez.
+            var recentlySent = user?.ResetTokenExpiry > DateTime.UtcNow + ResetTokenLifetime - ResetEmailInterval;
+            if (user != null && !recentlySent)
             {
-                user.PasswordResetToken = Guid.NewGuid().ToString();
-                user.ResetTokenExpiry = DateTime.UtcNow.AddHours(1);
+                var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+                user.PasswordResetToken = HashResetToken(token);
+                user.ResetTokenExpiry = DateTime.UtcNow + ResetTokenLifetime;
                 await _context.SaveChangesAsync();
 
-                Console.WriteLine($"Reset link: /Account/ResetPassword?token={user.PasswordResetToken}");
+                // Adres ayardan okunur; istekteki Host başlığı değiştirilebildiği için kullanılmaz.
+                var baseUrl = _configuration["App:BaseUrl"]?.TrimEnd('/');
+                var queued = _emailQueue.TryEnqueue(new EmailMessage(user.Name, user.Email, "Şifre sıfırlama bağlantınız",
+                    $"""
+                    Merhaba {user.Name},
+
+                    Şifreni sıfırlamak için bu bağlantıyı aç (1 saat geçerli, bir kez kullanılabilir):
+
+                    {baseUrl}/Account/ResetPassword?token={token}
+
+                    Bu isteği sen yapmadıysan bu e-postayı dikkate alma, şifren değişmez.
+
+                    Görev Takip Sistemi
+                    """));
+                if (!queued)
+                    _logger.LogError("E-posta kuyruğu dolu, şifre sıfırlama e-postası gönderilemedi.");
             }
 
             return View();
@@ -324,8 +353,9 @@ namespace TaskTrackingSystem.Controllers
                 return View("ResetPassword");
             }
 
+            var tokenHash = HashResetToken(token);
             var user = await _context.Users.FirstOrDefaultAsync(u =>
-                u.PasswordResetToken == token &&
+                u.PasswordResetToken == tokenHash &&
                 u.ResetTokenExpiry > DateTime.UtcNow);
 
             if (user == null)
@@ -338,10 +368,22 @@ namespace TaskTrackingSystem.Controllers
             user.PasswordResetToken = null;
             user.ResetTokenExpiry = null;
             user.MustChangePassword = false;
+            user.FailedAttempts = 0;
+            user.LockoutEnd = null;
+            _context.AuditLogs.Add(new AuditLog
+            {
+                UserEmail = user.Email,
+                Action = "Şifre sıfırlandı",
+                IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString()
+            });
             await _context.SaveChangesAsync();
 
             return RedirectToAction("Login");
         }
+
+        // Veritabanını gören biri bağlantıyı kullanamasın diye token'ın yalnızca özeti saklanır.
+        private static string HashResetToken(string token) =>
+            Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
         public static string? ValidatePassword(string password)
         {
