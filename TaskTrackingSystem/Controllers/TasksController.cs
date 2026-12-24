@@ -62,7 +62,7 @@ namespace TaskTrackingSystem.Controllers
                     ProjectTitle = t.Project!.Title,
                     AssignedUsers = t.TaskAssignments.Select(ta => new
                     {
-                        ta.User.Id,
+                        ta.User!.Id,
                         ta.User.Name,
                         ta.User.ProfileImage
                     }).ToList()
@@ -102,7 +102,7 @@ namespace TaskTrackingSystem.Controllers
                     ProjectTitle = t.Project!.Title,
                     AssignedUsers = t.TaskAssignments.Select(ta => new
                     {
-                        ta.User.Id,
+                        ta.User!.Id,
                         ta.User.Name,
                         ta.User.ProfileImage
                     }).ToList()
@@ -235,7 +235,7 @@ namespace TaskTrackingSystem.Controllers
             task.StartDate = dto.StartDate;
             var oldAssignments = _context.TaskAssignments.Where(ta => ta.TaskId == id).ToList();
             _context.TaskAssignments.RemoveRange(oldAssignments);
-            foreach (var uid in dto.UserIds)
+            foreach (var uid in dto.UserIds!)
             {
                 _context.TaskAssignments.Add(new TaskAssignment
                 {
